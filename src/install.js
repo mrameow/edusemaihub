@@ -1,7 +1,7 @@
 /* install.js — one Install button, only here in the menu. It shows only when this device can install (never after a double-click).
    One install brings every game: each game then saves itself for playing with no internet. */
 import { GAMES } from './games.js'; import { find } from './links.js'; import { ICON } from './icons.js';
-const online = location.protocol.startsWith('http'), app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement || navigator.standalone === true, apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const online = location.protocol.startsWith('http') && !navigator.userAgent.includes('EduSemaiHubApp'), /* the Android app has everything already */ app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches && !document.fullscreenElement || navigator.standalone === true, apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let asked = null; const button = () => document.querySelector('.install'), show = (v) => { const b = button(); if (b) b.hidden = !v; };
 export async function saveAll() { if (!online || !('serviceWorker' in navigator)) return; for (const g of GAMES) { const at = await find(g); if (at) await navigator.serviceWorker.register(at + 'sw.js', { scope: at }).catch(() => {}); } }
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); asked = e; if (button()) show(true); });

@@ -16,6 +16,6 @@ if (process.argv.includes('--music') || !fs.existsSync(at('sounds.js'))) {
   const enc = new lame.Mp3Encoder(2, m.sr, 96), o = []; for (let i = 0; i < m.chans[0].length; i += 1152) o.push(Buffer.from(enc.encodeBuffer(...m.chans.map(c => c.subarray(i, i + 1152))))); o.push(Buffer.from(enc.flush()));
   fs.writeFileSync(at('sounds.js'), 'window.FT_SOUNDS=' + JSON.stringify({ ph: {}, w: {}, own: { ph: [], w: [] }, music: { d: Buffer.concat(o).toString('base64'), start: m.loopStart, len: m.loop } }) + ';'); console.log('music', m.loop.toFixed(1) + 's', 'loudness', m.rms.toFixed(3));
 }
-fs.writeFileSync(at('style.css'), `@font-face{font-family:Andika;font-weight:700;src:url(data:font/woff2;base64,${b64(path.join(mods, '@fontsource/andika/files/andika-latin-700-normal.woff2'))}) format("woff2")}\n` + fs.readFileSync(at('src/style.css'), 'utf8'));
+fs.writeFileSync(at('style.css'), `@font-face{font-family:Readable;font-weight:700;src:url(data:font/ttf;base64,${b64(at('tools/fonts/Readable-Bold.ttf'))}) format("truetype")}\n` + fs.readFileSync(at('src/style.css'), 'utf8'));
 await esbuild.build({ entryPoints: [at('src/main.js')], bundle: true, minify: true, format: 'iife', target: 'es2020', outfile: at('game.js'), nodePaths: [mods], legalComments: 'none' });
 for (const f of ['game.js', 'pictures.js', 'films.js', 'sounds.js', 'style.css']) console.log(f, (fs.statSync(at(f)).size / 1024 | 0) + ' KB');

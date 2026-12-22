@@ -127,7 +127,7 @@ function frame(ms) {
   if (!awake) return; requestAnimationFrame(frame); const raw = (ms - last) / 1000 || 0; last = ms; step(Math.min(raw, 0.05)); renderer.render(scene, cam);
   if (raw < 0.5 && ++frames > 60) { slow += raw > 0.03 ? 1 : 0; if (frames > 150) { if (slow > 45) { if (dpr > 0.8) { dpr = Math.max(0.75, dpr - 0.35); resize(); } else house.sun.castShadow = false; } frames = 60; slow = 0; } } /* weak tablet: draw fewer pixels, then drop shadows */
 }
-document.fonts.load('700 40px Andika').catch(() => {}).then(() => buildHouse(scene, list)).then(async h => {
+document.fonts.load('700 40px Readable').catch(() => {}).then(() => buildHouse(scene, list)).then(async h => {
   house = h; name3 = await menuLogo(); if (name3) { name3.userData.k = window.PICTURES.menu.k; scene.add(name3); } A.start(); GAMES.forEach(find); show(); resize(); kancil.position.x = at * GAP + 1.68; addEventListener('resize', resize); step(0.016); renderer.render(scene, cam); requestAnimationFrame(frame);
   if (TEST) window.__ft = { begin, get intro() { return intro; }, address, get target() { return target; }, film, A, subjects, get list() { return list.map(g => g.id).join(); }, get busy() { return busy; }, get scene() { return scene; }, mem: () => renderer.info.memory, go, open, resize, step: (s) => { for (let t = 0; t < s; t += 0.03) step(0.03); renderer.render(scene, cam); }, info: () => renderer.info.render, get at() { return at; }, get pos() { return pos; }, set pos(v) { pos = v; }, get opening() { return opening; }, get leaving() { return leaving; } };
 });
