@@ -4,7 +4,8 @@ import { clamp, lerp } from './art.js';
 import { GAMES, SUBJECTS } from './games.js';
 import { ICON } from './icons.js';
 import { find, address } from './links.js';
-import { play, stop, isPlaying } from './player.js';
+import { play, stop, isPlaying, backInGame } from './player.js';
+import { backButton, byFinger } from './back.js';
 import { screen } from './screen.js';
 import './install.js';
 import { buildHouse, menuLogo, GAP, WIN } from './house.js';
@@ -55,6 +56,21 @@ function subjects() {
   const shut = () => { if (!board) return; board.remove(); board = null; const h = ALL.filter(n => !on.has(n)); if (h.join() !== hidden.join()) { hidden = h; save('hidden', hidden); A.fx('yes'); again(); } else A.fx('tap'); };
   board.querySelector('.ok').addEventListener('click', shut); board.addEventListener('click', (e) => { if (e.target === board) shut(); });
 }
+
+/* ---- the phone's Back button: in a game, one page back. In the menu, first ask ---- */
+const asking = () => !!board && board.classList.contains('bye-bye');
+function askLeave() {
+  A.fx('small'); bye(); board = document.createElement('div'); board.className = 'board bye-bye'; const b = board;
+  b.innerHTML = `<div class="plank" role="alertdialog" aria-label="Stop playing?"><h2>Stop playing?</h2><p hidden></p><div class="row"><button class="out" data-leave><i>${ICON.leave}</i>Leave</button><button class="go stay"><i>${ICON.play}</i>Play</button></div></div>`; ui.append(b);
+  const stay = () => { if (board !== b) return; A.fx('tap'); b.remove(); board = null; }; b.querySelector('.stay').addEventListener('click', stay); b.addEventListener('click', (e) => { if (e.target === b) stay(); });
+  b.querySelector('.out').addEventListener('click', () => { A.fx('tap'); leaveMenu(b); });
+}
+/* the app closes by itself. A web page may not close itself: go to the page before, or say what to do */
+function leaveMenu(b) {
+  if (window.hubBack) { location.href = 'leave'; return; } A.setMusic(false, 0.3); window.close(); history.back();
+  setTimeout(() => { if (board !== b) return; const p = b.querySelector('p'); p.textContent = byFinger ? 'Press Back one more time.' : 'You can close this page now.'; p.hidden = false; b.querySelector('.out').hidden = true; b.querySelector('.stay').addEventListener('click', () => A.setMusic(musicOn)); }, 600);
+}
+backButton({ first: asking, back() { if (isPlaying()) return leaving && !awake ? backInGame() : undefined; if (asking()) return window.hubBack && leaveMenu(board); if (board) return board.querySelector('.ok').click(); if (!opening && !going) askLeave(); } });
 let busy = true; /* until the first screen is left */ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function again() { /* build the house again, behind a soft curtain */
   busy = true; drag = null; $('#fade').classList.add('on'); await wait(TEST ? 0 : 320); const was = list[at].id; film.stop(); list = GAMES.filter(g => !hidden.includes(g.subject)); const old = house, fresh = await buildHouse(scene, list); old.gone(); house = fresh;
@@ -73,7 +89,7 @@ const film = (() => {
   } };
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && awake && film.id) film.v.play().catch(() => {}); });
-addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowLeft') go(at - 1); else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'Escape' && board) board.querySelector('.ok').click(); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') intro ? begin() : open(); });
+addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowLeft') go(at - 1); else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'Escape' && board) board.querySelector('.ok, .stay').click(); else if (e.key === 'Enter' && !board && e.target.tagName !== 'BUTTON') intro ? begin() : open(); });
 for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, bye, { capture: true, passive: true });
 let wheel = 0; addEventListener('wheel', e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheel < 420) return; wheel = performance.now(); go(at + Math.sign(d)); }, { passive: true });
 

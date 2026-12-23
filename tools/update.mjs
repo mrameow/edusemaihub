@@ -1,15 +1,16 @@
 /* update.mjs — the one command after any game changes, or when a new game is ready ("Update menu.bat" runs it).
-   1. copies hub.js to every game and builds the games that need it   2. finds all games
+   1. copies hub.js and back.js to every game and builds the games that need it   2. finds all games
    3. films new or changed games   4. builds the menu.      Add --films to film every game again. */
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto'; import { execFileSync } from 'child_process'; import { pathToFileURL } from 'url';
 import { findGames, writeList, root, home } from './find-games.mjs'; import { page, wait } from '../../_shared/game-kit/chrome.mjs';
-const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } }, pics = path.join(root, 'src/pictures'), kit = path.join(home, '_shared/game-kit/hub.js'), say = (...a) => console.log(...a); let bad = 0;
+const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } }, pics = path.join(root, 'src/pictures'), kit = path.join(home, '_shared/game-kit'), shared = ['hub.js', 'back.js'], say = (...a) => console.log(...a); let bad = 0;
 const git = (dir, ...a) => { try { return execFileSync('git', ['-C', dir, ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return ''; } };
 /* a published game needs a new number in sw.js once after each push, or tablets keep the old game */
 function newNumber(dir) { const f = path.join(home, dir, 'sw.js'), now = read(f)?.toString(), old = fs.existsSync(path.join(home, dir, '.git')) ? git(path.join(home, dir), 'show', 'HEAD:sw.js') : '', n = (s) => +(/-v(\d+)'/.exec(s || '') || [])[1]; if (now && old && n(now) === n(old)) { fs.writeFileSync(f, now.replace(/-v(\d+)'/, (_, v) => `-v${+v + 1}'`)); return true; } }
 /* 1 */
+fs.copyFileSync(path.join(kit, 'back.js'), path.join(root, 'src/back.js'));
 for (const dir of fs.readdirSync(home).filter(d => /^\d\d-/.test(d) && fs.existsSync(path.join(home, d, 'src/hub.js')))) {
-  const mine = path.join(home, dir, 'src/hub.js'); if (read(mine).equals(read(kit))) continue; fs.copyFileSync(kit, mine); newNumber(dir);
+  const old = shared.filter(f => !read(path.join(home, dir, 'src', f))?.equals(read(path.join(kit, f)))); if (!old.length) continue; for (const f of old) fs.copyFileSync(path.join(kit, f), path.join(home, dir, 'src', f)); newNumber(dir);
   try { execFileSync(process.execPath, ['tools/build.mjs'], { cwd: path.join(home, dir), stdio: ['ignore', 'ignore', 'pipe'] }); say(`${dir}: got the new menu part`); } catch (e) { bad++; say(`${dir}: COULD NOT BE BUILT. ${String(e.stderr || e).trim().split('\n').slice(0, 3).join(' ')}`); }
 }
 /* 2 */

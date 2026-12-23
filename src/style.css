@@ -57,6 +57,11 @@ button i { width: calc(var(--u) * 4); height: calc(var(--u) * 4); flex: none; }
 .foot, .corner.l, .start { transition: opacity .4s; } #ui.intro .foot, #ui.intro .corner.l { opacity: 0; pointer-events: none; } #ui.intro .foot button, #ui.intro .corner.l button { pointer-events: none; }
 .start { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + var(--u) * 3); height: calc(var(--u) * 8); padding: 0 calc(var(--u) * 4); font-size: calc(var(--u) * 3.6); translate: -50% 0; animation: beat 1.4s ease-in-out infinite; z-index: 3; } @media (orientation: portrait) { .start { bottom: calc(env(safe-area-inset-bottom) + var(--u) * 6); } } .start.gone { opacity: 0; pointer-events: none; } @keyframes beat { 50% { transform: scale(1.06); } }
 
+/* Stop playing? */
+.board { z-index: 5; }
+.bye-bye .plank { padding: calc(var(--u) * 3) calc(var(--u) * 3.2) calc(var(--u) * 3.4); gap: calc(var(--u) * 2.4); } .bye-bye h2 { font-size: calc(var(--u) * 4); } .bye-bye .row { gap: calc(var(--u) * 1.8); }
+.out { height: calc(var(--u) * 6.8); padding: 0 calc(var(--u) * 2.2); color: var(--ink); } @media (orientation: portrait) { .bye-bye .plank { padding-inline: calc(var(--u) * 1.8); } .bye-bye .row { gap: calc(var(--u) * 1.2); } .bye-bye .row button { font-size: calc(var(--u) * 2.4); padding: 0 calc(var(--u) * 1.4); gap: calc(var(--u) * .5); } .bye-bye .row i { width: calc(var(--u) * 3.2); height: calc(var(--u) * 3.2); } }
+
 /* green buttons: made by _shared/game-kit/green-button.mjs */
 .go, .go small { text-shadow: 0 .07em 0 var(--ink); -webkit-text-stroke: .19em var(--ink); paint-order: stroke fill; letter-spacing: .035em; }
 /* end of green buttons */
