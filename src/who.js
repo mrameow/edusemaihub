@@ -1,5 +1,5 @@
 /* who.js — one player for the menu and every game: a name, an animal, and a selfie if the pupil wants. This is the SAME file everywhere.
-   Change it only in _shared/game-kit, then run "Update menu.bat" in 00-all-games: it copies this file to the menu and to every game that has it.
+   Change it only in _shared/game-kit, then run "Update menu.bat" in 00-edusemaihub: it copies this file to the menu and to every game that has it.
 
    Everything stays on this device (localStorage). Nothing is ever sent anywhere, photos too.
    setup({ lang, sound, changed })   lang 'en' or 'ms'. sound(kind): tap, yes, no. changed(): another pupil plays now, load again. prizes: the menu's games, for My prizes

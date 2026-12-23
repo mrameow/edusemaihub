@@ -1,5 +1,5 @@
 /* icon.mjs — node tools/icon.mjs : draws icon-512.png and icon-192.png */
 import path from 'path'; import os from 'os'; import fs from 'fs'; import { pathToFileURL } from 'url'; import { root } from './find-games.mjs'; import { page } from '../../_shared/game-kit/chrome.mjs';
-const mods = path.join(root, '../04-kampung-picture-dictionary/node_modules'), { default: esbuild } = await import(pathToFileURL(path.join(mods, 'esbuild/lib/main.js'))), t = fs.mkdtempSync(path.join(os.tmpdir(), 'icon-'));
+const mods = path.join(root, '../03-kampung-word-explorer/node_modules'), { default: esbuild } = await import(pathToFileURL(path.join(mods, 'esbuild/lib/main.js'))), t = fs.mkdtempSync(path.join(os.tmpdir(), 'icon-'));
 await esbuild.build({ entryPoints: [path.join(root, 'tools/icon.src.js')], bundle: true, outfile: path.join(t, 'i.js'), nodePaths: [mods], logLevel: 'error' }); fs.writeFileSync(path.join(t, 'i.html'), '<!DOCTYPE html><body><script src="i.js"></script>');
 for (const n of [512, 192]) { const b = await page(pathToFileURL(path.join(t, 'i.html')).href, { w: 1024, h: 1024, dpr: n / 1024 }); await b.until('window.done'); await b.shot(path.join(root, `icon-${n}.png`), { clear: true }); await b.close(); } fs.rmSync(t, { recursive: true, force: true }); console.log('icon ok');

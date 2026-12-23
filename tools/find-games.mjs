@@ -8,12 +8,12 @@ export function findGames() {
     const at = (...p) => path.join(home, dir, ...p); if (!fs.existsSync(at('menu/info.json'))) { notes.push(`${dir}: not in the menu (it has no menu/info.json)`); continue; }
     let g; try { g = JSON.parse(fs.readFileSync(at('menu/info.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (e) { notes.push(`${dir}: LEFT OUT. menu/info.json has a typing mistake: ${e.message}`); continue; }
     if (g.show === false) { notes.push(`${dir}: hidden ("show": false)`); continue; }
-    const id = dir.slice(0, 2), miss = [...['name', 'subject', 'web'].filter(k => !g[k]).map(k => `"${k}" in menu/info.json`), ...['index.html', 'game.js', 'logo.png', 'icon-192.png', 'manifest.json', 'sw.js', 'src/hub.js'].filter(f => !fs.existsSync(at(f)))];
-    if (ids[id]) miss.push(`its own number (${id} is also ${ids[id]})`); if (g.web && !/^[a-z0-9._-]+$/i.test(g.web)) miss.push('a simple "web" name: letters and numbers only'); const twin = games.find(x => x.web === g.web); if (twin) miss.push(`its own "web" name (${twin.dir} has the same)`);
+    const id = g.web || dir, num = dir.slice(0, 2), miss = [...['name', 'subject', 'web'].filter(k => !g[k]).map(k => `"${k}" in menu/info.json`), ...['index.html', 'game.js', 'logo.png', 'icon-192.png', 'manifest.json', 'sw.js', 'src/hub.js'].filter(f => !fs.existsSync(at(f)))];
+    if (ids[num]) miss.push(`its own number (${num} is also ${ids[num]})`); if (g.web && !/^[a-z0-9._-]+$/i.test(g.web)) miss.push('a simple "web" name: letters and numbers only'); const twin = games.find(x => x.web === g.web); if (twin) miss.push(`its own "web" name (${twin.dir} has the same)`);
     if (miss.length) { notes.push(`${dir}: LEFT OUT. It still needs: ${miss.join(', ')}`); continue; }
-    ids[id] = dir; games.push({ id, dir, web: g.web, name: g.name, subjects: [].concat(g.subject), paint: g.paint, order: g.order ?? 100 + +id });
+    ids[num] = dir; games.push({ id, dir, web: g.web, name: g.name, subjects: [].concat(g.subject), paint: g.paint, order: g.order ?? 100 + +num });
   }
-  games.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)); games.forEach((g, i) => { g.paint = /^#[0-9a-f]{6}$/i.test(g.paint || '') ? g.paint : PAINT[i % PAINT.length]; delete g.order; });
+  games.sort((a, b) => a.order - b.order || a.dir.localeCompare(b.dir)); games.forEach((g, i) => { g.paint = /^#[0-9a-f]{6}$/i.test(g.paint || '') ? g.paint : PAINT[i % PAINT.length]; delete g.order; });
   let k = 0; const subjects = {}; for (const n of games.flatMap(g => g.subjects)) subjects[n] ??= COLOURS[n] || MORE[k++ % MORE.length];
   return { games, subjects, notes };
 }

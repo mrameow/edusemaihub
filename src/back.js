@@ -1,5 +1,5 @@
 /* back.js — the phone's Back button goes to the page before, not out of the game. This is the SAME file in every game and in the menu.
-   Change it only in _shared/game-kit, then run "Update menu.bat" in 00-all-games: it copies this file everywhere.
+   Change it only in _shared/game-kit, then run "Update menu.bat" in 00-edusemaihub: it copies this file everywhere.
 
    backButton({ back, first })   back(): go one page back.   first(): true when Back should really leave.
 

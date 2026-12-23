@@ -1,8 +1,8 @@
 /* build.mjs — run: node tools/build.mjs (add --music to make the tune again; "Update menu.bat" does everything: finds games, films them, then builds)
-   Uses the tools already inside Game 4, so this folder stays small.
+   Uses the tools already inside Kampung Word Explorer, so this folder stays small.
    Logos and pictures are packed inside pictures.js: 3D cannot read picture files after a double-click. */
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(root, ...p), mods = at('../04-kampung-picture-dictionary/node_modules');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(root, ...p), mods = at('../03-kampung-word-explorer/node_modules');
 const { default: esbuild } = await import(pathToFileURL(path.join(mods, 'esbuild/lib/main.js')));
 const { GAMES } = await import(pathToFileURL(at('src/games.js'))), b64 = (f) => fs.readFileSync(f).toString('base64'), pics = {};
 for (const g of GAMES) pics[g.id] = { logo: 'data:image/png;base64,' + b64(at('..', g.dir, 'logo.png')), icon: 'data:image/png;base64,' + b64(at('..', g.dir, 'icon-192.png')), inside: 'data:image/jpeg;base64,' + b64(at('src/pictures', g.id + '.jpg')) };
