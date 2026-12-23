@@ -1,6 +1,6 @@
 // Offline support: after the first visit the menu works with no internet.
 // Network-first: with signal the newest files are used and saved; without, the saved copy.
-const CACHE = 'edusemaihub-v3';
+const CACHE = 'edusemaihub-v4';
 const FILES = ['./', './index.html', './style.css', './pictures.js', './sounds.js', './game.js', './films.js', './here.png', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

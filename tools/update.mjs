@@ -3,14 +3,14 @@
    3. films new or changed games   4. builds the menu.      Add --films to film every game again. */
 import fs from 'fs'; import path from 'path'; import crypto from 'crypto'; import { execFileSync } from 'child_process'; import { pathToFileURL } from 'url';
 import { findGames, writeList, root, home } from './find-games.mjs'; import { page, wait } from '../../_shared/game-kit/chrome.mjs';
-const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } }, pics = path.join(root, 'src/pictures'), kit = path.join(home, '_shared/game-kit'), shared = ['hub.js', 'back.js'], say = (...a) => console.log(...a); let bad = 0;
+const read = (f) => { try { return fs.readFileSync(f); } catch { return null; } }, pics = path.join(root, 'src/pictures'), kit = path.join(home, '_shared/game-kit'), shared = ['hub.js', 'back.js'], WHO = ['who.js', 'who-scene.js', 'who-animals.js', 'who-art.js', 'faces.js'], say = (...a) => console.log(...a); let bad = 0;
 const git = (dir, ...a) => { try { return execFileSync('git', ['-C', dir, ...a], { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return ''; } };
 /* a published game needs a new number in sw.js once after each push, or tablets keep the old game */
 function newNumber(dir) { const f = path.join(home, dir, 'sw.js'), now = read(f)?.toString(), old = fs.existsSync(path.join(home, dir, '.git')) ? git(path.join(home, dir), 'show', 'HEAD:sw.js') : '', n = (s) => +(/-v(\d+)'/.exec(s || '') || [])[1]; if (now && old && n(now) === n(old)) { fs.writeFileSync(f, now.replace(/-v(\d+)'/, (_, v) => `-v${+v + 1}'`)); return true; } }
 /* 1 */
-fs.copyFileSync(path.join(kit, 'back.js'), path.join(root, 'src/back.js'));
+for (const f of ['back.js', ...WHO]) fs.copyFileSync(path.join(kit, f), path.join(root, 'src', f));
 for (const dir of fs.readdirSync(home).filter(d => /^\d\d-/.test(d) && fs.existsSync(path.join(home, d, 'src/hub.js')))) {
-  const old = shared.filter(f => !read(path.join(home, dir, 'src', f))?.equals(read(path.join(kit, f)))); if (!old.length) continue; for (const f of old) fs.copyFileSync(path.join(kit, f), path.join(home, dir, 'src', f)); newNumber(dir);
+  const old = [...shared, ...(read(path.join(home, dir, 'src/who.js')) ? WHO : [])].filter(f => !read(path.join(home, dir, 'src', f))?.equals(read(path.join(kit, f)))); if (!old.length) continue; for (const f of old) fs.copyFileSync(path.join(kit, f), path.join(home, dir, 'src', f)); newNumber(dir);
   try { execFileSync(process.execPath, ['tools/build.mjs'], { cwd: path.join(home, dir), stdio: ['ignore', 'ignore', 'pipe'] }); say(`${dir}: got the new menu part`); } catch (e) { bad++; say(`${dir}: COULD NOT BE BUILT. ${String(e.stderr || e).trim().split('\n').slice(0, 3).join(' ')}`); }
 }
 /* 2 */
@@ -26,7 +26,7 @@ const queue = found.games.slice(); await Promise.all([0, 1].map(async () => { wh
 /* the menu's logo, when its name in name.json changed */
 const nameNow = read(path.join(root, 'name.json')).toString(); if (done.name !== nameNow || !fs.existsSync(path.join(root, 'logo.png'))) try { execFileSync(process.execPath, ['tools/logo.mjs'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] }); done.name = nameNow; fs.writeFileSync(doneFile, JSON.stringify(done, null, 1)); say('The menu has a new logo'); } catch (e) { bad++; say('THE LOGO COULD NOT BE DRAWN. Check name.json.', String(e.stderr || e).trim().split('\n').slice(0, 3).join(' ')); }
 /* 4 */
-found.games = found.games.filter(g => fs.existsSync(path.join(pics, g.id + '.jpg'))); found.subjects = Object.fromEntries(Object.entries(found.subjects).filter(([n]) => found.games.some(g => g.subject === n)));
+found.games = found.games.filter(g => fs.existsSync(path.join(pics, g.id + '.jpg'))); found.subjects = Object.fromEntries(Object.entries(found.subjects).filter(([n]) => found.games.some(g => g.subjects.includes(n))));
 const keepList = read(path.join(root, 'src/games.js')); writeList(found);
 try { newNumber('00-all-games'); execFileSync(process.execPath, ['tools/build.mjs'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] }); } catch (e) { if (keepList) fs.writeFileSync(path.join(root, 'src/games.js'), keepList); say('THE MENU COULD NOT BE BUILT.', String(e.stderr || e).trim().split('\n').slice(0, 4).join(' ')); process.exit(1); }
-say(`\nIn the menu now (${found.games.length}):`); found.games.forEach(g => say(`  ${g.subject.padEnd(10)} ${g.name}`)); say(bad ? `\nDONE, but ${bad} thing${bad > 1 ? 's' : ''} above need${bad > 1 ? '' : 's'} help. Show this to Claude.` : '\nDONE. Everything is fine. Close the menu and open it again.'); process.exit(bad ? 2 : 0);
+say(`\nIn the menu now (${found.games.length}):`); found.games.forEach(g => say(`  ${g.name.padEnd(24)} ${g.subjects.join(', ')}`)); say(bad ? `\nDONE, but ${bad} thing${bad > 1 ? 's' : ''} above need${bad > 1 ? '' : 's'} help. Show this to Claude.` : '\nDONE. Everything is fine. Close the menu and open it again.'); process.exit(bad ? 2 : 0);

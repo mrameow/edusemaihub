@@ -36,11 +36,11 @@ const THINGS = {
 /* logos and pictures are read once and used again */
 const store = {}, kept = new Set(), keep = (id, k) => store[id + k] ??= load(window.PICTURES[id][k]).then(t => { kept.add(t); return t; });
 
-/* a little wooden sign on the grass with the subject */
-function subjectSign(name) {
-  const g = new THREE.Group(), b = new Builder(), c = SUBJECTS[name] || 0x6fa544, col = '#' + new THREE.Color(c).getHexString();
-  for (const s of [-1, 1]) b.add(G.cyl(0.05, 0.06, 0.75, 8), 0x8c6038, { p: [s * 0.55, 0.36, -0.04] }); b.add(G.rbox(1.62, 0.56, 0.12, 0.05), c, { p: [0, 0.6, 0] }); g.add(b.build({ outline: 0.012 }));
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.45), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(480, 144, (x) => { x.fillStyle = '#fff3d6'; x.beginPath(); x.roundRect(4, 4, 472, 136, 26); x.fill(); x.fillStyle = col; x.font = '700 98px Readable'; x.textAlign = 'center'; x.lineWidth = 3; x.fillText(name, 240, 106); }) })); f.position.set(0, 0.6, 0.066); g.add(f);
+/* a little wooden sign on the grass with the subject. A game with more subjects has smaller boards, one above the other */
+function subjectSign(names) {
+  const g = new THREE.Group(), b = new Builder(), many = names.length > 1, h = many ? 0.37 : 0.56, w = many ? 1.86 : 1.62, y0 = many ? 0.32 : 0.6, top = y0 + (names.length - 1) * (h + 0.03);
+  for (const s of [-1, 1]) b.add(G.cyl(0.05, 0.06, top + 0.15, 8), 0x8c6038, { p: [s * 0.55, (top + 0.15) / 2, -0.04] }); names.forEach((n, i) => b.add(G.rbox(w, h, 0.12, 0.05), SUBJECTS[n] || 0x6fa544, { p: [0, top - i * (h + 0.03), 0] })); g.add(b.build({ outline: 0.012 }));
+  names.forEach((name, i) => { const pw = w - 0.12, ph = h - (many ? 0.08 : 0.11), W = Math.round(pw * 320), H = Math.round(ph * 320), f = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(W, H, (x) => { x.fillStyle = '#fff3d6'; x.beginPath(); x.roundRect(4, 4, W - 8, H - 8, H * 0.18); x.fill(); x.fillStyle = '#' + new THREE.Color(SUBJECTS[name] || 0x6fa544).getHexString(); let z = H * (many ? 0.76 : 0.68); x.font = `700 ${z}px Readable`; z *= Math.min(1, (W - 40) / x.measureText(name).width); x.font = `700 ${z}px Readable`; x.textAlign = 'center'; x.fillText(name, W / 2, H / 2 + z * 0.345); }) })); f.position.set(0, top - i * (h + 0.03), 0.066); g.add(f); });
   g.position.set(0.05, 0, 1.45); g.rotation.x = -0.08; return g;
 }
 
@@ -90,7 +90,7 @@ export async function buildHouse(scene, games) {
     const gl = new Builder(); for (const s of [-1, 1]) { gl.add(G.box(0.07, WIN.h, 0.03), 0xffffff, { p: [s * (hw - 0.035), WIN.y, 0.2] }); gl.add(G.box(WIN.w, 0.07, 0.03), 0xffffff, { p: [0, WIN.y + s * (WIN.h / 2 - 0.035), 0.2] }); } const glow = new THREE.Mesh(gl.geometry(), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0, depthWrite: false })); root.add(glow);
     const logo = thickLogo(logoT); logo.position.set(0, LOGO_Y - 0.03, LOGO_Z); root.add(logo);
     const th = new THREE.Group(); if (THINGS[g.id]) THINGS[g.id](th); else { const t = await keep(g.id, 'icon'); if (t) { const c = thickLogo(t, 1.05); c.rotation.y = 0.25; th.add(c); } } /* a new game shows its app icon as a wooden cut-out */ th.position.set(-1.5, 0, 1.3); th.scale.setScalar(0.82); root.add(th);
-    root.add(subjectSign(g.subject)); 
+    root.add(subjectSign(g.subjects)); 
     return { id: g.id, root, pic, mov, logo, glow, pw, ph: pic.geometry.parameters.height };
   }));
 

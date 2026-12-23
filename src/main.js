@@ -10,6 +10,7 @@ import { screen } from './screen.js';
 import './install.js';
 import { buildHouse, menuLogo, GAP, WIN } from './house.js';
 import { makeKancil } from './kancil.js';
+import * as W from './who.js';
 import * as A from './audio.js';
 const $ = (s) => document.querySelector(s), TEST = location.search.includes('test');
 const canvas = $('#view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -18,39 +19,48 @@ let dpr = Math.min(window.devicePixelRatio || 1, 1.75), now = 0, at = 0, pos = 0
 
 /* ---- what is remembered on this device ---- */
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('all-games-' + k)) ?? d; } catch (e) { return d; } }, save = (k, v) => { try { localStorage.setItem('all-games-' + k, JSON.stringify(v)); } catch (e) { /* storage closed */ } };
-const ALL = [...new Set(GAMES.map(g => g.subject))]; let hidden = read('hidden', []).filter?.(n => ALL.includes(n)) || []; if (hidden.length >= ALL.length) hidden = []; /* hidden, not shown: so a new subject is on by itself */
-let list = GAMES.filter(g => !hidden.includes(g.subject)), musicOn = read('music', true) !== false, board = null; const last1 = () => list.length - 1;
-at = pos = Math.max(0, list.findIndex(g => g.id === read('at', ''))); A.setMusic(musicOn);
+const ALL = [...new Set(GAMES.flatMap(g => g.subjects))]; let hidden = read('hidden', []).filter?.(n => ALL.includes(n)) || []; if (hidden.length >= ALL.length) hidden = []; /* hidden, not shown: so a new subject is on by itself */
+let list = GAMES.filter(g => g.subjects.some(n => !hidden.includes(n))), musicOn = read('music', true) !== false, board = null; const last1 = () => list.length - 1;
+at = pos = 0; /* always open at the first game (the teacher's choice) */ A.setMusic(musicOn);
 
 /* ---- buttons ---- */
 const ui = $('#ui'); ui.classList.add('intro'); ui.innerHTML = `<div class="hand bye">${ICON.hand}</div>
-<div class="corner l"><button class="small subj"><i>${ICON.list}</i><span>Subjects</span></button></div><div class="corner r"><button class="small install" hidden aria-label="Install"><i>${ICON.install}</i><span>Install</span></button><button class="small screen"><i></i></button><button class="small tune" aria-label="Music"><i></i></button></div>
-<button class="go start"><i>${ICON.play}</i>Start</button>
+<div class="corner l"><button class="small subj" aria-label="Subjects"><i>${ICON.list}</i><span>Subjects</span></button></div><div class="corner r"><button class="small install" hidden aria-label="Install"><i>${ICON.install}</i><span>Install</span></button><button class="small screen"><i></i></button><button class="small tune" aria-label="Music"><i></i></button></div>
+<button class="top" aria-label="First screen"></button>
+<div class="hello"><button class="me" aria-label="Who is playing?"></button><div class="row"><button class="go start"><i>${ICON.play}</i>Start</button><button class="notme">Not me</button></div></div>
 <div class="foot"><div class="dots"></div><div class="row"><button class="arrow left" aria-label="Back one"><i>${ICON.next}</i></button><button class="go"><i>${ICON.play}</i>Play</button><button class="arrow right" aria-label="Next one"><i>${ICON.next}</i></button></div></div>`;
 /* the swipe hand comes only after a while with no touch, and leaves at the first touch */
 let quiet = 0; const HAND = 8, hand = $('.hand'), bye = () => { quiet = 0; hand.classList.add('bye'); }, tune = () => { $('.tune i').innerHTML = ICON[musicOn ? 'music' : 'nomusic']; };
-function show() { $('.dots').innerHTML = list.length > 1 ? list.map((_, i) => `<b class="${i === at ? 'on' : ''}"></b>`).join('') : ''; $('.left').classList.toggle('none', at === 0); $('.right').classList.toggle('none', at === last1()); $('.row .go').setAttribute('aria-label', 'Play ' + list[at].name); if (list.length < 2) bye(); }
-function go(i) { if (opening || board || busy) return; i = clamp(i, 0, last1()); if (i !== at) { at = i; A.fx('small'); bye(); save('at', list[at].id); } show(); }
+function show() { $('.dots').innerHTML = list.length > 1 ? list.map((_, i) => `<b class="${i === at ? 'on' : ''}"></b>`).join('') : ''; $('.left').classList.toggle('none', at === 0); $('.right').classList.toggle('none', at === last1()); $('.foot .go').setAttribute('aria-label', 'Play ' + list[at].name); if (list.length < 2) bye(); }
+function go(i) { if (opening || board || busy) return; i = clamp(i, 0, last1()); if (i !== at) { at = i; A.fx('small'); bye(); } show(); }
 let target = '';
-/* ---- first screen: the name of the menu, up in the sky. Start brings the camera down to the house, and the name stays above it ---- */
-let intro = 1, going = false, name3 = null; const NAME_H = 1.55, start = $('.start');
-function begin() { if (going || !intro) return; going = true; A.start(); A.fx('yes'); start.classList.add('gone'); start.disabled = true; kancil.userData.hop = 0; }
-function arrive() { intro = 0; busy = false; quiet = 0; ui.classList.remove('intro'); start.remove(); }
+/* ---- first screen: the name of the menu, up in the sky. Start brings the camera down to the house, and the name stays above it. A tap on the name goes up again ---- */
+let intro = 1, going = 0, room = 0.7, name3 = null; const NAME_H = 1.55, start = $('.start');
+const hello = $('.hello');
+function greet() { const p = W.now(); hello.classList.toggle('known', !!p); $('.me').innerHTML = p ? `${W.face(p)}<p>Hi, ${p.name}!</p>` : ''; measure(); }
+/* the part of the screen above the picture and the buttons is for the name */
+function measure() { const p = $('.me p'); room = clamp((hello.getBoundingClientRect().top + Math.min(0, p ? p.offsetTop : 0)) / innerHeight, 0.2, 0.9); }
+W.setup({ sound: (k) => { A.start(); A.fx(k === 'yes' ? 'yes' : k === 'no' ? 'small' : 'tap'); }, changed: greet, prizes: GAMES.map(g => ({ name: g.name, web: g.web, icon: window.PICTURES[g.id].icon })) }); greet();
+W.chip(ui);
+function begin() { if (going || !intro) return; A.start(); W.need(down); }
+function down() { if (going || !intro) return; going = 1; A.fx('yes'); hello.classList.add('gone'); start.disabled = true; kancil.userData.hop = 0; }
+function arrive() { going = 0; quiet = 0; if (!intro) { busy = false; ui.classList.remove('intro'); } else { hello.classList.remove('gone'); start.disabled = false; } }
+function up() { if (going || intro || opening || board || busy || drag) return; A.start(); A.fx('tap'); bye(); busy = true; going = -1; ui.classList.add('intro'); measure(); }
 async function open() {
   if (opening || board || busy) return; target = address(list[at]); if (!target) { busy = true; target = await find(list[at]); busy = false; if (!target) return missing(); }
-  opening = 0.001; bye(); save('at', list[at].id); A.fx('in'); A.setMusic(false, 0.3); ui.classList.add('off'); kancil.userData.hop = 0.8;
+  opening = 0.001; bye(); A.fx('in'); A.setMusic(false, 0.3); ui.classList.add('off'); kancil.userData.hop = 0.8;
 }
 function missing() { /* the game is not next to the menu */
   A.fx('small'); board = document.createElement('div'); board.className = 'board'; board.innerHTML = `<div class="plank" role="alertdialog" aria-label="This game is not here yet"><h2>${list[at].name}</h2><p>This game is not here yet.</p><button class="go ok"><i>${ICON.ok}</i>OK</button></div>`; ui.append(board);
   const shut = () => { if (!board) return; A.fx('tap'); board.remove(); board = null; }; board.querySelector('.ok').addEventListener('click', shut); board.addEventListener('click', (e) => { if (e.target === board) shut(); });
 }
-const press = (q, f) => $(q).addEventListener('click', () => { A.start(); f(); }); press('.left', () => go(at - 1)); press('.right', () => go(at + 1)); press('.row .go', open); start.addEventListener('click', begin);
+const press = (q, f) => $(q).addEventListener('click', () => { A.start(); f(); }); press('.left', () => go(at - 1)); press('.right', () => go(at + 1)); press('.top', up); for (const q of ['.notme', '.me']) press(q, () => { if (going || !intro) return; A.fx('tap'); W.choose(); }); press('.foot .go', open); start.addEventListener('click', begin);
 press('.tune', () => { musicOn = !musicOn; save('music', musicOn); A.setMusic(musicOn); tune(); }); press('.subj', () => { if (!opening && !busy) subjects(); }); tune(); screen($('.screen'));
 
 /* ---- choose the subjects ---- */
 function subjects() {
   if (board) return; A.fx('tap'); bye(); const on = new Set(ALL.filter(n => !hidden.includes(n))); board = document.createElement('div'); board.className = 'board';
-  board.innerHTML = `<div class="plank" role="dialog" aria-label="Subjects"><h2>Subjects</h2><div class="cards">${ALL.map(n => `<button class="card" data-n="${n}" style="--c:#${new THREE.Color(SUBJECTS[n] ?? 0x6fa544).getHexString()}"><i class="tick">${ICON.ok}</i><b>${n}</b><small>${((k) => k + (k > 1 ? ' games' : ' game'))(GAMES.filter(g => g.subject === n).length)}</small></button>`).join('')}</div><button class="go ok"><i>${ICON.ok}</i>OK</button></div>`; ui.append(board);
+  board.innerHTML = `<div class="plank" role="dialog" aria-label="Subjects"><h2>Subjects</h2><div class="cards">${ALL.map(n => `<button class="card" data-n="${n}" style="--c:#${new THREE.Color(SUBJECTS[n] ?? 0x6fa544).getHexString()}"><i class="tick">${ICON.ok}</i><b>${n}</b><small>${((k) => k + (k > 1 ? ' games' : ' game'))(GAMES.filter(g => g.subjects.includes(n)).length)}</small></button>`).join('')}</div><button class="go ok"><i>${ICON.ok}</i>OK</button></div>`; ui.append(board);
   const mark = () => board.querySelectorAll('.card').forEach(b => { b.classList.toggle('on', on.has(b.dataset.n)); b.setAttribute('aria-pressed', on.has(b.dataset.n)); }); mark();
   board.querySelectorAll('.card').forEach(b => b.addEventListener('click', () => { const n = b.dataset.n; if (on.has(n) && on.size === 1) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return A.fx('small'); } /* one must stay */ on.has(n) ? on.delete(n) : on.add(n); A.fx('tap'); mark(); }));
   const shut = () => { if (!board) return; board.remove(); board = null; const h = ALL.filter(n => !on.has(n)); if (h.join() !== hidden.join()) { hidden = h; save('hidden', hidden); A.fx('yes'); again(); } else A.fx('tap'); };
@@ -70,11 +80,11 @@ function leaveMenu(b) {
   if (window.hubBack) { location.href = 'leave'; return; } A.setMusic(false, 0.3); window.close(); history.back();
   setTimeout(() => { if (board !== b) return; const p = b.querySelector('p'); p.textContent = byFinger ? 'Press Back one more time.' : 'You can close this page now.'; p.hidden = false; b.querySelector('.out').hidden = true; b.querySelector('.stay').addEventListener('click', () => A.setMusic(musicOn)); }, 600);
 }
-backButton({ first: asking, back() { if (isPlaying()) return leaving && !awake ? backInGame() : undefined; if (asking()) return window.hubBack && leaveMenu(board); if (board) return board.querySelector('.ok').click(); if (!opening && !going) askLeave(); } });
+backButton({ first: asking, back() { const q = document.querySelector('.who-is [data-back]'); if (q) return q.click(); if (isPlaying()) return leaving && !awake ? backInGame() : undefined; if (asking()) return window.hubBack && leaveMenu(board); if (board) return board.querySelector('.ok').click(); if (!opening && !going) askLeave(); } });
 let busy = true; /* until the first screen is left */ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 async function again() { /* build the house again, behind a soft curtain */
-  busy = true; drag = null; $('#fade').classList.add('on'); await wait(TEST ? 0 : 320); const was = list[at].id; film.stop(); list = GAMES.filter(g => !hidden.includes(g.subject)); const old = house, fresh = await buildHouse(scene, list); old.gone(); house = fresh;
-  at = pos = Math.max(0, list.findIndex(g => g.id === was)); vel = 0; kancil.position.x = at * GAP + 1.68; save('at', list[at].id); show(); resize(); busy = false; $('#fade').classList.remove('on');
+  busy = true; drag = null; $('#fade').classList.add('on'); await wait(TEST ? 0 : 320); const was = list[at].id; film.stop(); list = GAMES.filter(g => g.subjects.some(n => !hidden.includes(n))); const old = house, fresh = await buildHouse(scene, list); old.gone(); house = fresh;
+  at = pos = Math.max(0, list.findIndex(g => g.id === was)); vel = 0; kancil.position.x = at * GAP + 1.68; show(); resize(); busy = false; $('#fade').classList.remove('on');
 }
 
 /* ---- the film in the middle window: real scenes from the game, one after another ---- */
@@ -89,7 +99,7 @@ const film = (() => {
   } };
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && awake && film.id) film.v.play().catch(() => {}); });
-addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowLeft') go(at - 1); else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'Escape' && board) board.querySelector('.ok, .stay').click(); else if (e.key === 'Enter' && !board && e.target.tagName !== 'BUTTON') intro ? begin() : open(); });
+addEventListener('keydown', e => { if (e.repeat || W.isOpen()) return; if (e.key === 'ArrowLeft') go(at - 1); else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'Escape' && board) board.querySelector('.ok, .stay').click(); else if (e.key === 'Enter' && !board && e.target.tagName !== 'BUTTON') intro ? begin() : open(); });
 for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, bye, { capture: true, passive: true });
 let wheel = 0; addEventListener('wheel', e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (Math.abs(d) < 8 || performance.now() - wheel < 420) return; wheel = performance.now(); go(at + Math.sign(d)); }, { passive: true });
 
@@ -108,16 +118,17 @@ canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercanc
 
 /* ---- camera ---- */
 let see = 8, pad = 0; const SKY = { up: 7, tilt: 0.2 };
+let spot = '', press3 = 1; /* the button lies exactly on the 3D name, which grows a little under a finger or mouse */
 /* the name goes with the camera: big in the middle of the sky, then small above the roof (e = 1 sky, 0 house) */
 function hang(e) {
-  if (!name3) return; const k = name3.userData.k, far = 9, vh = 2 * far * FOV, vw = vh * cam.aspect, big = Math.min(vw * (cam.aspect < 1 ? 0.92 : 0.7), vh * 0.6 / k), low = Math.min(vh * NAME_H / see / k, vw * 0.6), w = lerp(low, big, e), up = opening * vh * 0.5;
-  name3.scale.setScalar(w / 5); name3.position.set(0, lerp(vh * (0.5 - pad) - w * k, vh * 0.1 - w * k / 2, e) + up + Math.sin(now * 1.1) * 0.05 * e, -far).applyMatrix4(cam.matrixWorld); name3.quaternion.copy(cam.quaternion); name3.rotateY(Math.sin(now * 0.9) * 0.14); name3.rotateX(Math.sin(now * 0.7) * 0.03); name3.visible = opening < 0.7;
+  if (!name3) return; const k = name3.userData.k, far = 9, vh = 2 * far * FOV, vw = vh * cam.aspect, sky = cam.aspect < 1 ? pad : 0.03, big = Math.min(vw * (cam.aspect < 1 ? 0.92 : 0.7), vh * 0.6 / k, vh * (room - sky - 0.03) / k), low = Math.min(vh * NAME_H / see / k, vw * 0.6), w = lerp(low, big, e), up = opening * vh * 0.5;
+  name3.scale.setScalar(w / 5 * press3); if (!intro && !opening) { const q = innerHeight / vh, box = `${w * q | 0}px,${w * k * q | 0}px,${pad * innerHeight | 0}px`; if (box !== spot) { spot = box; const [a, b, c] = box.split(','); Object.assign($('.top').style, { width: a, height: b, top: c }); } } name3.position.set(0, lerp(vh * (0.5 - pad) - w * k, vh * (0.5 - (sky + room) / 2) - w * k / 2, e) + up + Math.sin(now * 1.1) * 0.05 * e, -far).applyMatrix4(cam.matrixWorld); name3.quaternion.copy(cam.quaternion); name3.rotateY(Math.sin(now * 0.9) * 0.14); name3.rotateX(Math.sin(now * 0.7) * 0.03); name3.visible = opening < 0.7;
 }
 function resize() {
   if (!awake && isPlaying()) return;
   const w = innerWidth, h = innerHeight; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
   const foot = $('.foot').getBoundingClientRect(), free = clamp(foot.top / h, 0.5, 1); /* the part above the buttons */
-  pad = cam.aspect < 1 ? $('.corner.r').getBoundingClientRect().bottom / h + 0.008 : 0.012; /* the name hangs under the small buttons on a phone */
+  measure(); pad = cam.aspect < 1 ? $('.corner.r').getBoundingClientRect().bottom / h + 0.008 : 0.012; /* the name hangs under the small buttons on a phone */
   const all = 7 + NAME_H, tall = all / (free - pad) / (2 * FOV), wide = 4.95 / (2 * FOV * cam.aspect); dist = Math.max(tall, wide) + 0.6;
   see = 2 * (dist - 0.6) * FOV; eye = all / 2 - see * (0.5 - (pad + free) / 2);
 }
@@ -126,7 +137,7 @@ function step(dt) {
   now += dt; quiet = board || busy || opening || drag || list.length < 2 ? 0 : quiet + dt; if (quiet > HAND) hand.classList.remove('bye');
   if (!drag) { const k = 70, c = 14.5; for (let i = 0; i < 2; i++) { vel += ((at - pos) * k - vel * c) * dt / 2; pos += vel * dt / 2; } }
   const x = pos * GAP; let z = dist, y = eye, cx = x;
-  if (going) { intro = Math.max(0, intro - dt / 1.8); if (!intro) { going = false; arrive(); } }
+  press3 = lerp(press3, !intro && $('.top').matches(':hover, :active, :focus-visible') ? 1.08 : 1, Math.min(1, dt * 12)); if (going) { intro = clamp(intro - going * dt / 1.8); if (intro === (going > 0 ? 0 : 1)) arrive(); }
   const e = intro * intro * (3 - 2 * intro); /* 1 = up in the sky */
   if (opening) { opening = Math.min(1, opening + dt / 0.85); const e = opening * opening * (3 - 2 * opening); z = lerp(dist, 0.55, e); y = lerp(eye, WIN.y, Math.min(1, e * 1.25)); cx = lerp(x, at * GAP, Math.min(1, e * 2)); if (opening > 0.6) $('#fade').classList.add('on'); if (opening === 1 && !leaving) leave(); }
   cam.position.set(cx, y + e * SKY.up, z); cam.rotation.set(e * SKY.tilt, 0, 0); cam.updateMatrixWorld(); hang(e);
@@ -138,9 +149,9 @@ function step(dt) {
 /* the game opens inside the menu, so full screen stays on. The menu rests until the child comes home */
 let leaving = false, awake = true;
 async function leave() { leaving = true; await play(list[at], target, { shown() { awake = false; film.stop(); renderer.setSize(1, 1, false); A.nap(true); $('#fade').classList.remove('on'); }, home() { $('#fade').classList.add('on'); setTimeout(back, 300); } }); }
-function back() { stop(); opening = 0; leaving = false; drag = null; vel = 0; quiet = 0; ui.classList.remove('off'); A.nap(false); A.setMusic(musicOn); resize(); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } setTimeout(() => $('#fade').classList.remove('on'), 120); }
+function back() { stop(); opening = 0; leaving = false; drag = null; vel = 0; quiet = 0; ui.classList.remove('off'); W.look(); A.nap(false); A.setMusic(musicOn); resize(); if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } setTimeout(() => $('#fade').classList.remove('on'), 120); }
 function frame(ms) {
-  if (!awake) return; requestAnimationFrame(frame); const raw = (ms - last) / 1000 || 0; last = ms; step(Math.min(raw, 0.05)); renderer.render(scene, cam);
+  if (!awake) return; requestAnimationFrame(frame); if (W.isOpen()) { last = ms; return; } const raw = (ms - last) / 1000 || 0; last = ms; step(Math.min(raw, 0.05)); renderer.render(scene, cam);
   if (raw < 0.5 && ++frames > 60) { slow += raw > 0.03 ? 1 : 0; if (frames > 150) { if (slow > 45) { if (dpr > 0.8) { dpr = Math.max(0.75, dpr - 0.35); resize(); } else house.sun.castShadow = false; } frames = 60; slow = 0; } } /* weak tablet: draw fewer pixels, then drop shadows */
 }
 document.fonts.load('700 40px Readable').catch(() => {}).then(() => buildHouse(scene, list)).then(async h => {
